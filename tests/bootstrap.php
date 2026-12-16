@@ -14,11 +14,6 @@ declare(strict_types=1);
  * controller's route callbacks directly with a WP_REST_Request and asserts on
  * the WP_REST_Response they hand back.
  *
- * Not loaded here: the `sentinel` stub group. Beacon\Logger\HasLogger is
- * written to no-op when wp_log() is absent — the shared logger mu-plugin is
- * Sentinel's, and Beacon does not depend on it — and that is the branch these
- * tests run.
- *
  * The WP HTTP API the transport talks to is stubbed by wp-mocks too, backed by
  * Doubles\FakeWpHttp: the transport tests queue responses on it and then assert
  * on what was sent — cookie continuity, header merging, request shape.
@@ -30,6 +25,14 @@ use BleedingDeacons\WpMocks\WpState;
 require_once __DIR__ . '/../vendor/autoload.php';
 
 Bootstrap::load(['wordpress', 'rest']);
+
+// What the code under test logs is kept in WpState::$logs, as [channel, level,
+// message, context], and emptied before each test.
+\Scribe\LoggerRegistry::bind(new \Scribe\CallbackProvider(
+    static function (string $channel, string $level, string $message, array $context): void {
+        WpState::$logs[] = [$channel, $level, $message, $context];
+    }
+));
 
 // Makes plugins_url()/plugin_dir_url() answer with Beacon's own path.
 WpState::$pluginSlug = 'beacon';
